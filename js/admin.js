@@ -12,7 +12,7 @@ const colors={'Treinamento':'#2563eb','Reunião':'#7c3aed','Integração':'#0596
 let events=[{id:'demo-1',theme:'Padronização de matriz de riscos',type:'Treinamento',start:parse(today,'08:00'),end:parse(today,'09:30'),audience:'Coordenadores',owner:'Equipe fictícia'},{id:'demo-2',theme:'Integração de colaboradores',type:'Integração',start:parse(today,'10:00'),end:parse(today,'11:00'),audience:'Novos colaboradores',owner:'Equipe fictícia'},{id:'demo-3',theme:'Reunião administrativa',type:'Reunião',start:parse(today,'14:00'),end:parse(today,'15:00'),audience:'Lideranças',owner:'Equipe fictícia'}];
 let editing=null,counter=3;
 function clash(start,end,id){return events.find(e=>e.id!==id&&e.start<end&&e.end>start);}
-function range(e,a,b){return timeFmt.format(Math.max(a,e.start))+' – '+(e.end>=b?'24:00':timeFmt.format(e.end));}
+function range(e,a,b){return timeFmt.format(Math.max(a,e.start))+' – '+(e.end>=b?'23:59':timeFmt.format(e.end));}
 function render(scroll=false){const k=$('date').value;if(!k)return;const a=parse(k),b=parse(next(k));if(!Number.isFinite(a)||!Number.isFinite(b))return;const timeline=$('timeline'),list=$('list');timeline.replaceChildren();list.replaceChildren();const dayEvents=events.filter(e=>e.start<b&&e.end>a).sort((x,y)=>x.start-y.start);
 for(let i=0;i<48;i++){const tick=mk('span',String(Math.floor(i/2)).padStart(2,'0')+':'+(i%2?'30':'00'),'tick');tick.style.top=i*40+'px';timeline.append(tick);}
 for(const e of dayEvents){const top=(Math.max(a,e.start)-a)/1800000*40,height=(Math.min(b,e.end)-Math.max(a,e.start))/1800000*40;
