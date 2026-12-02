@@ -1,21 +1,50 @@
-// Projeto administrativo SEPARADO do Apps Script público. v0.2.0
+// Projeto administrativo SEPARADO do Apps Script público. v0.2.1
 const TZ = 'America/Campo_Grande';
 const BOOK = 'AGENDAMENTOS', AUDIT = 'HISTORICO';
 const BOOK_HEADERS = ['id','solicitacao_id','tema','tipo_id','inicio_iso','fim_iso','publico_alvo','responsavel','setor','email','contato','observacoes','privado','status','criado_por','criado_em','atualizado_em','versao'];
 const AUDIT_HEADERS = ['id','entidade','entidade_id','acao','autor','data_iso','antes_json','depois_json'];
+// v0.2.1: diagnóstico por etapa, sem revelar endereços ou dados privados.
+function accessError_(code,message) {
+  const err=new Error(code+' — '+message);err.accessCode=code;return err;
+}
 function auth_() {
   const p=PropertiesService.getScriptProperties();
-  const email=String(Session.getActiveUser().getEmail()||'').trim().toLowerCase();
-  const effective=String(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
   const allowed=String(p.getProperty('ADMIN_EMAILS')||'').split(/[,;\n]/).map(s=>s.trim().toLowerCase()).filter(Boolean);
-  if(!email||email!==effective||!allowed.includes(email)) throw new Error('Acesso não autorizado. Utilize uma conta Google autorizada.');
-  const id=p.getProperty('SPREADSHEET_ID');
-  if(!id) throw new Error('Base não configurada.');
-  return {email,ss:SpreadsheetApp.openById(id)};
+  const id=String(p.getProperty('SPREADSHEET_ID')||'').trim();
+  if(!allowed.length||!id)throw accessError_('R01','Propriedades administrativas ausentes.');
+  let email='',effective='';
+  try {
+    email=String(Session.getActiveUser().getEmail()||'').trim().toLowerCase();
+    effective=String(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
+  }catch(e){throw accessError_('R02','Permissão de identificação Google não concedida.');}
+  // Não aceitar apenas o usuário efetivo: em implantação como proprietário, ele não identifica o visitante.
+  if(!email||!effective)throw accessError_('R02','O Google não identificou a conta da sessão.');
+  if(email!==effective)throw accessError_('R03','Identidade da sessão diferente da identidade de execução.');
+  if(!allowed.includes(email))throw accessError_('R04','Conta Google não autorizada para a Recepção.');
+  let ss;
+  try{ss=SpreadsheetApp.openById(id);if(!ss.getSheetByName(BOOK))throw Error('Aba ausente');}
+  catch(e){console.error('R05: '+String(e));throw accessError_('R05','Não foi possível abrir a base de dados autorizada.');}
+  return {email,ss};
+}
+function verificarConfiguracao() {
+  const ctx=auth_();
+  table_(ctx.ss,BOOK,BOOK_HEADERS);table_(ctx.ss,AUDIT,AUDIT_HEADERS);
+  if(typeof Sheets==='undefined')throw accessError_('R07','Serviço Google Sheets API ausente.');
+  console.log('R00 — Identidade e acesso à base confirmados.');
+  return {ok:true,version:'0.2.1'};
 }
 function doGet() {
-  try {auth_();return HtmlService.createHtmlOutputFromFile('Index').setTitle('Recepção | Agenda do Auditório').addMetaTag('viewport','width=device-width, initial-scale=1');}
-  catch(e){return HtmlService.createHtmlOutput('<h2>Acesso não autorizado ou sistema não configurado.</h2><p>Entre com a conta Google autorizada e contate o administrador.</p>').setTitle('Agenda do Auditório');}
+  try {
+    auth_();
+    try{return HtmlService.createHtmlOutputFromFile('Index').setTitle('Recepção | Agenda do Auditório').addMetaTag('viewport','width=device-width, initial-scale=1');}
+    catch(e){console.error(String(e));throw accessError_('R06','Arquivo HTML Index ausente ou inválido.');}
+  }catch(e){
+    console.error(String(e));
+    const messages={R01:'Configuração administrativa incompleta.',R02:'Não foi possível identificar sua conta Google. Entre com a conta autorizada e conceda as permissões solicitadas.',R03:'A configuração de execução não corresponde à conta que está acessando.',R04:'A conta Google utilizada não está autorizada.',R05:'A conta autorizada não conseguiu abrir a base de dados.',R06:'A interface administrativa não pôde ser carregada.'};
+    const code=Object.prototype.hasOwnProperty.call(messages,e.accessCode)?e.accessCode:'R99';
+    const msg=messages[code]||'Falha inesperada ao carregar o aplicativo.';
+    return HtmlService.createHtmlOutput('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>body{font:16px system-ui;background:#f3f6f8;color:#193449;margin:0}main{max-width:520px;margin:8vh auto;padding:28px;background:white;border:1px solid #dce5ea;border-radius:16px}small{color:#647686}h1{font-size:22px}a{color:#176b8b}</style></head><body><main><small>AGENDA DO AUDITÓRIO · RECEPÇÃO</small><h1>Não foi possível abrir a administração</h1><p>'+msg+'</p><p><strong>Código de diagnóstico: '+code+'</strong></p><p>Informe esse código ao responsável pelo sistema. Não compartilhe senhas ou tokens.</p><a href="https://gestaodecustohrdjsn.github.io/agenda_auditorio/" target="_top">Voltar à consulta pública</a><p><small>Versão 0.2.1</small></p></main></body></html>').setTitle('Recepção | Agenda do Auditório').addMetaTag('viewport','width=device-width, initial-scale=1');
+  }
 }
 function table_(ss,name,expected) {
   const sh=ss.getSheetByName(name);
