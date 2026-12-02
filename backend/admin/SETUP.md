@@ -44,3 +44,7 @@ Substitua somente Code.gs pela versão atual e execute verificarConfiguracao ant
 ## Atualização v0.2.4
 
 Substitua somente o Code.gs administrativo, execute verificarConfiguracao e publique uma nova versão da implantação existente. A verificação de conflitos agora é exibida no formulário e repetida sob lock ao salvar. Somente usuários administrativos autenticados podem consultar nomes e horários dos conflitos. O portal público consulta a API GET já configurada; não é necessário reimplantar o backend público para esta atualização.
+
+## Atualização v0.3.0 — gerenciamento
+
+Substitua apenas Code.gs administrativo, salve, execute verificarConfiguracao e publique uma nova versão na implantação existente. Não altere manifesto ou projeto público. Nenhuma nova aba é exigida: categorias em TIPOS_EVENTOS, parâmetros e modelos de e-mail em CONFIGURACOES, trilha em HISTORICO. O usuário administrador é o primeiro e-mail de ADMIN_EMAILS por padrão; a propriedade opcional MANAGER_EMAILS pode indicar explicitamente os administradores dentre as contas já autorizadas. A Recepção consulta agenda e histórico de agendamentos, sem alterar configurações. A lista de acessos é somente leitura; continue gerenciando a autorização nas propriedades do script. A impressão de histórico corresponde à página filtrada exibida. Modelos têm prévia fictícia, não enviam e-mails. O fim do dia é exibido como 23:59; a meia-noite continua sendo o limite real dos cálculos. Teste as telas com sua conta antes de liberar à equipe.
