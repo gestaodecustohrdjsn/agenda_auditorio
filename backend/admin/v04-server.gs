@@ -217,3 +217,60 @@ function historyPage_ (input){
 }
 
 
+
+const REQUEST_HEADERS=['id','tema','tipo_id','inicio_iso','fim_iso','publico_alvo','nome','setor','email','observacoes','status','email_verificado_em','token_hash','token_expira_em','motivo','criado_em','atualizado_em','versao'];
+const EMAIL_HEADERS=['id','entidade_id','destinatario','tipo','status','tentativas','ultimo_erro','criado_em','enviado_em'];
+const ALT_HEADERS=['id','solicitacao_id','inicio_iso','fim_iso','status','expira_em','criado_em'];
+function requestConfig_(ss){const c=config_(ss),domain=String(c.dominio_institucional||'').trim().toLowerCase();if(String(c.solicitacoes_habilitadas)!=='SIM'||!domain)throw Error('Solicitações on-line ainda não estão disponíveis.');return domain;}
+function requestFormInfo(){const ss=ownerBase_(),c=config_(ss);return {enabled:String(c.solicitacoes_habilitadas)==='SIM'&&!!String(c.dominio_institucional||'').trim(),domain:String(c.dominio_institucional||''),types:types_(ss).filter(t=>t.ativo&&t.id!=='bloqueio').map(t=>({id:t.id,nome:t.nome}))};}
+function requestFields_(ss,input){const domain=requestConfig_(ss),email=txt_(input.email,150,true).toLowerCase();if(!/^[^\s@,;<>]+@[a-z0-9.-]+\.[a-z]{2,63}$/.test(email)||email.split('@')[1]!==domain)throw Error('Informe um e-mail do domínio institucional autorizado.');
+const t=types_(ss).find(t=>t.id===input.tipo_id&&t.ativo&&t.id!=='bloqueio');if(!t)throw Error('Tipo de evento inválido.');const v=bookingInterval_(input);
+if(v.a<=Date.now())throw Error('Informe um horário futuro.');
+return {tema:txt_(input.tema,160,true),tipo_id:t.id,inicio_iso:v.start,fim_iso:v.end,publico_alvo:txt_(input.publico_alvo,200),nome:txt_(input.nome,120,true),setor:'',email,observacoes:txt_(input.observacoes,1000)};}
+function verificationBudget_(email){const p=props_(),day=Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd'),raw=p.getProperty('AUD_VERIFY_BUDGET'),r=raw?JSON.parse(raw):{};const count=r.day===day?Number(r.count)||0:0;if(count>=25||MailApp.getRemainingDailyQuota()<3)throw Error('Limite de envio atingido. Procure a Recepção.');
+bumpLimit_('verify:'+mac_(email),3,3600);p.setProperty('AUD_VERIFY_BUDGET',JSON.stringify({day,count:count+1}));}
+function startRequestVerification(input){const ss=ownerBase_(),record=requestFields_(ss,input);const ticket=randomToken_(),code=randomToken_().slice(0,12).toUpperCase(),key='verifyticket:'+mac_(ticket);
+locked_(()=>{verificationBudget_(record.email);CacheService.getScriptCache().put(key,JSON.stringify({record,hash:mac_('verifycode:'+ticket+':'+code),attempts:0,expires:Date.now()+900000}),900);});
+try{MailApp.sendEmail({to:record.email,subject:'Código de verificação — Agenda do Auditório',body:'Seu código de verificação é: '+code+'\n\nVálido por 15 minutos. Se não solicitou, ignore esta mensagem.',name:'Agenda do Auditório'});}catch(e){CacheService.getScriptCache().remove(key);throw Error('Não foi possível enviar o código. Procure a Recepção.');}
+return {ok:true,ticket};}
+function requestClean_(r){const out=auditValue_(r);out.inicio_iso=iso_(r.inicio_iso);out.fim_iso=iso_(r.fim_iso);out.versao=Number(r.versao);if(!Number.isInteger(out.versao)||out.versao<1)throw Error('Versão de solicitação inválida.');delete out.token_hash;delete out.token_expira_em;return out;}
+function emailRecord_(r,type){return {id:Utilities.getUuid(),entidade_id:r.id,destinatario:r.email,tipo:type,status:'PENDENTE',tentativas:0,ultimo_erro:'',criado_em:new Date().toISOString(),enviado_em:''};}
+function formatWhen_(v){return Utilities.formatDate(new Date(v),TZ,'dd/MM/yyyy HH:mm');}
+function templateMessage_(ss,r,type,alternatives,bookingId){const t=settingsData_(ss).templates[type];if(!t)throw Error('Modelo indisponível.');const vals={nome:r.nome,tema:r.tema,tipo:types_(ss).find(x=>x.id===r.tipo_id)?.nome||r.tipo_id,inicio:formatWhen_(r.inicio_iso),fim:formatWhen_(r.fim_iso),protocolo:bookingId||r.id,motivo:r.motivo||'',alternativas:(alternatives||[]).map(a=>formatWhen_(a.inicio_iso)+' até '+formatWhen_(a.fim_iso)).join('\n'),link:'Entre em contato com a Recepção informando o protocolo.'};const render=s=>s.replace(/\{\{([a-z_]+)\}\}/g,(m,k)=>String(vals[k]??''));return {subject:render(t.assunto).replace(/[\r\n]/g,' ').slice(0,250),body:render(t.corpo)};}
+function deliverNotice_(ss,log,message){let success=false,reason='';try{if(MailApp.getRemainingDailyQuota()<1)throw Error('quota');MailApp.sendEmail({to:log.destinatario,subject:message.subject,body:message.body,name:'Agenda do Auditório'});success=true;}catch(e){reason='Não foi possível enviar; confira cota e permissões de e-mail.';}
+try{locked_(()=>{const t=table_(ss,'EMAILS',EMAIL_HEADERS),old=t.rows.find(x=>x.data.id===log.id);if(!old)throw Error('Registro ausente.');const record={...old.data,status:success?'ENVIADO':'FALHA',tentativas:1,ultimo_erro:reason,enviado_em:success?new Date().toISOString():''};Sheets.Spreadsheets.batchUpdate({requests:[upsert_(t,old,record)]},ss.getId());});}catch(e){return {sent:success,logged:false};}
+return {sent:success,logged:true};}
+function confirmRequestVerification(input){const ticket=String(input.ticket||''),code=String(input.code||'').trim().toUpperCase();if(!/^[a-f0-9]{96}$/.test(ticket)||! /^[A-F0-9]{12}$/.test(code))throw Error('Código inválido.');
+const result=locked_(()=>{const cache=CacheService.getScriptCache(),key='verifyticket:'+mac_(ticket),raw=cache.get(key);if(!raw)throw Error('Verificação expirada. Solicite outro código.');const v=JSON.parse(raw);if(v.expires<Date.now()||v.attempts>=5){cache.remove(key);throw Error('Verificação expirada. Solicite outro código.');}
+if(!equal_(v.hash,mac_('verifycode:'+ticket+':'+code))){v.attempts++;cache.put(key,JSON.stringify(v),Math.max(1,Math.floor((v.expires-Date.now())/1000)));throw Error('Código incorreto.');}
+const ss=ownerBase_(),domain=requestConfig_(ss);if(v.record.email.split('@')[1]!==domain||Date.parse(v.record.inicio_iso)<=Date.now()||!types_(ss).some(t=>t.id===v.record.tipo_id&&t.ativo&&t.id!=='bloqueio'))throw Error('Dados não estão mais disponíveis. Refaça a solicitação.');
+const now=new Date().toISOString(),r={...v.record,id:'SOL-'+Utilities.getUuid().toUpperCase(),status:'PENDENTE',email_verificado_em:now,token_hash:'',token_expira_em:'',motivo:'',criado_em:now,atualizado_em:now,versao:1};
+const requests=table_(ss,'SOLICITACOES',REQUEST_HEADERS),audit=table_(ss,AUDIT,AUDIT_HEADERS),mail=table_(ss,'EMAILS',EMAIL_HEADERS);
+const duplicate=requests.rows.find(x=>x.data.email===r.email&&x.data.tema===r.tema&&x.data.inicio_iso===r.inicio_iso&&x.data.fim_iso===r.fim_iso&&['PENDENTE','AGUARDANDO_RETORNO','APROVADA'].includes(x.data.status));if(duplicate){cache.remove(key);return {duplicate:true,id:duplicate.data.id};}
+const log=emailRecord_(r,'recebimento'),msg=templateMessage_(ss,r,'recebimento');
+Sheets.Spreadsheets.batchUpdate({requests:[append_(requests,r),append_(audit,auditRequestPublic_(audit,r)),append_(mail,log)]},ss.getId());cache.remove(key);return {ss,r,log,msg};});
+if(result.duplicate)return {ok:true,id:result.id,duplicate:true};const mail=deliverNotice_(result.ss,result.log,result.msg);return {ok:true,id:result.r.id,emailSent:mail.sent};}
+function auditRequestPublic_(audit,r){return {id:Utilities.getUuid(),entidade:'SOLICITACAO',entidade_id:r.id,acao:'CRIAR',autor:'e-mail verificado',data_iso:new Date().toISOString(),antes_json:'',depois_json:JSON.stringify(requestClean_(r))};}
+function listRequests_(input){const ctx=auth_(),q=txt_(input?.q,150).toLowerCase(),status=txt_(input?.status,40),offset=Math.max(0,Math.floor(Number(input?.offset)||0)),all=table_(ctx.ss,'SOLICITACOES',REQUEST_HEADERS).rows.map(x=>requestClean_(x.data));
+const rows=all.filter(r=>(!status||r.status===status)&&(!q||[r.tema,r.nome,r.id].some(v=>String(v).toLowerCase().includes(q)))).sort((a,b)=>String(b.criado_em).localeCompare(String(a.criado_em)));
+const mail=table_(ctx.ss,'EMAILS',EMAIL_HEADERS).rows.map(x=>auditValue_(x.data));const alternatives=table_(ctx.ss,'ALTERNATIVAS',ALT_HEADERS).rows.map(x=>auditValue_(x.data));
+return {pending:all.filter(r=>r.status==='PENDENTE').length,total:rows.length,offset,items:rows.slice(offset,offset+30).map(r=>({...r,emails:mail.filter(x=>x.entidade_id===r.id).slice(-5),alternativas:alternatives.filter(x=>x.solicitacao_id===r.id&&x.status==='PROPOSTA').slice(-3)})),types:types_(ctx.ss)};}
+function decideRequest_(input){const ctx=auth_(),result=locked_(()=>{
+const req=table_(ctx.ss,'SOLICITACOES',REQUEST_HEADERS),old=req.rows.find(x=>String(x.data.id)===String(input.id));if(!old)throw Error('Solicitação não encontrada.');
+const before=requestClean_(old.data);if(!['PENDENTE','AGUARDANDO_RETORNO'].includes(before.status)||Number(input.version)!==before.versao||!before.email_verificado_em)throw Error('Solicitação já analisada ou alterada. Atualize a lista.');
+const action=input.action;if(!['approve','reject','alternatives'].includes(action))throw Error('Ação inválida.');
+const now=new Date().toISOString(),r={...auditValue_(old.data),atualizado_em:now,versao:before.versao+1,motivo:txt_(input.motivo,1000,action==='reject')},book=table_(ctx.ss,BOOK,BOOK_HEADERS),audit=table_(ctx.ss,AUDIT,AUDIT_HEADERS),mail=table_(ctx.ss,'EMAILS',EMAIL_HEADERS),alts=table_(ctx.ss,'ALTERNATIVAS',ALT_HEADERS);
+const occupied=book.rows.map(x=>clean_(x.data)),buffer=bufferMs_(ctx.ss),changes=[],alternatives=[];let bookingId='',type='';
+if(action==='approve'){if(!types_(ctx.ss).some(t=>t.id===r.tipo_id&&t.ativo&&t.id!=='bloqueio'))throw Error('Categoria não está ativa.');const v=bookingInterval_(input);if(v.a<=Date.now())throw Error('Informe um horário futuro.');if((v.start!==iso_(r.inicio_iso)||v.end!==iso_(r.fim_iso))&&input.confirmedChange!==true)throw Error('Confirme que o solicitante aceitou o horário diferente.');
+const conflicts=conflicts_(occupied,v.a,v.b,'',buffer);if(conflicts.length)return {ok:false,code:'CONFLICT',conflicts};if(occupied.some(x=>x.solicitacao_id===r.id&&x.status!=='CANCELADO'))throw Error('Já existe uma reserva vinculada.');
+bookingId='AUD-'+Utilities.formatDate(new Date(),TZ,'yyyy')+'-'+Utilities.getUuid().toUpperCase();r.inicio_iso=v.start;r.fim_iso=v.end;r.status='APROVADA';type='aprovacao';
+const booking={id:bookingId,solicitacao_id:r.id,tema:r.tema,tipo_id:r.tipo_id,inicio_iso:v.start,fim_iso:v.end,publico_alvo:r.publico_alvo,responsavel:r.nome,setor:'',email:r.email,contato:'',observacoes:r.observacoes,privado:input.privado===false?'NAO':'SIM',status:'CONFIRMADO',criado_por:ctx.usuario,criado_em:now,atualizado_em:now,versao:1};
+changes.push(append_(book,booking),auditRequest_(ctx,audit,'AGENDAMENTO',bookingId,'CRIAR',null,booking));}
+else if(action==='reject'){r.status='RECUSADA';type='recusa';}
+else{if(!Array.isArray(input.alternativas)||!input.alternativas.length||input.alternativas.length>3)throw Error('Informe de uma a três alternativas.');const seen=new Set();for(const item of input.alternativas){const v=bookingInterval_(item);if(v.a<=Date.now()||seen.has(v.start+'|'+v.end))throw Error('Alternativa inválida ou duplicada.');seen.add(v.start+'|'+v.end);const conflicts=conflicts_(occupied,v.a,v.b,'',buffer);if(conflicts.length)return {ok:false,code:'CONFLICT',conflicts};alternatives.push({id:Utilities.getUuid(),solicitacao_id:r.id,inicio_iso:v.start,fim_iso:v.end,status:'PROPOSTA',expira_em:'',criado_em:now});}
+r.status='AGUARDANDO_RETORNO';type='alternativas';}
+for(const x of alts.rows.filter(x=>x.data.solicitacao_id===r.id&&x.data.status==='PROPOSTA'))changes.push(upsert_(alts,x,{...x.data,status:'ENCERRADA'}));
+for(const alt of alternatives)changes.push(append_(alts,alt));
+const log=emailRecord_(r,type),msg=templateMessage_(ctx.ss,r,type,alternatives,bookingId);
+changes.push(upsert_(req,old,r),auditRequest_(ctx,audit,'SOLICITACAO',r.id,'EDITAR',before,requestClean_(r)),append_(mail,log));Sheets.Spreadsheets.batchUpdate({requests:changes},ctx.ss.getId());return {ok:true,ss:ctx.ss,log,msg,bookingId};});
+if(!result.ok)return result;const sent=deliverNotice_(result.ss,result.log,result.msg);return {ok:true,bookingId:result.bookingId,emailSent:sent.sent,emailLogged:sent.logged};}
