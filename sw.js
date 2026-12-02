@@ -1,5 +1,5 @@
-const CACHE='auditorio-shell-v6';
-const SHELL=['./','./index.html','./css/app.css?v=025','./js/config.js?v=025','./js/public.js?v=025','./manifest.json','./assets/icon.svg'];
+const CACHE='auditorio-shell-v7';
+const SHELL=['./','./index.html','./css/app.css?v=026','./js/config.js?v=026','./js/public.js?v=026','./manifest.json','./assets/icon.svg'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(SHELL.map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload'})));await self.skipWaiting();})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('auditorio-shell-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim();})()));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin||!SHELL.some(p=>new URL(p,self.registration.scope).pathname===u.pathname))return;
