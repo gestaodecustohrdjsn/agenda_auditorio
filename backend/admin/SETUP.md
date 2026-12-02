@@ -36,3 +36,7 @@ Códigos: R01 propriedades ausentes; R02 identidade não disponível; R03 identi
 ## Correção R06 — v0.2.2 (vigente)
 
 A interface passou a ser incorporada ao Code.gs. Em instalações que já estão na v0.2.1, substitua **somente Code.gs** pelo arquivo atual. O Index.html separado não é mais usado pela implantação; mantenha-o como está ou remova-o posteriormente. Não altere manifesto, propriedades nem a implantação pública. Salve e execute verificarConfiguracao. A função agora também renderiza a interface com HtmlService e testa seu conteúdo; o registro esperado é R00 — Identidade, acesso à base e interface confirmados (v0.2.2). Se falhar, copie somente a mensagem de erro do registro de execução, sem dados privados. Se funcionar, edite a implantação administrativa existente e publique uma nova versão. O endereço /exec permanece o mesmo. A autenticação continua obrigatória. O Index.html do repositório é o fonte de manutenção; o bundle dentro de Code.gs deve ser regenerado após cada mudança de interface.
+
+## Atualização v0.2.3
+
+Substitua somente Code.gs pela versão atual e execute verificarConfiguracao antes de publicar nova versão na implantação existente. O HTML integrado acompanha as mudanças de interface; não altere o manifesto, propriedades ou projeto público. A privacidade global tema_publico permanece como configurada. Os portais são independentes: acesso administrativo pela rota /admin/ ou URL /exec, sem links na consulta pública.
