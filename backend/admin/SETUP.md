@@ -26,3 +26,9 @@ Como o app executa com os direitos do usuário, editores da planilha conseguem a
 
 ## Escopo
 A v0.2 oferece calendário mensal, grade diária, cadastro, edição, cancelamento lógico, bloqueio, arraste com confirmação, comprovante e lista diária imprimíveis. Gravação e histórico na mesma requisição atômica Sheets API. Controle de concorrência e versão. Temas privados por padrão. Solicitações, recorrência, redimensionamento de cards, e-mails, QR Code e impressão semanal/mensal ainda pendentes. Testes simulados não substituem teste real em implantação.
+
+## Correção de acesso v0.2.1
+
+Substitua os arquivos Code.gs e Index.html pelos deste diretório. Nas configurações do projeto, marque a opção de mostrar appsscript.json no editor e substitua o manifesto pelo arquivo [appsscript.json](appsscript.json) fornecido aqui. Ele declara os escopos de identificação Google e de planilhas, o serviço Sheets v4 e a execução como usuário que acessa. Preserve as propriedades do script. Salve, execute verificarConfiguracao na conta proprietária e conceda as permissões solicitadas; o registro esperado é R00. Edite a implantação administrativa existente, selecione Nova versão e confirme Executar como usuário que acessa e acesso a usuários com conta Google. Se necessário, teste em janela privativa com somente a conta autorizada conectada. A implantação pública não deve ser alterada.
+
+Códigos: R01 propriedades ausentes; R02 identidade não disponível; R03 identidade de execução divergente; R04 conta não autorizada; R05 base inacessível; R06 arquivo HTML inválido ou ausente; R07 serviço Sheets ausente (no teste do editor); R99 falha inesperada. Não autorizar com base apenas em getEffectiveUser quando a identidade ativa não estiver disponível.
