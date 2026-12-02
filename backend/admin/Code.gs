@@ -1,9 +1,9 @@
-// Projeto administrativo SEPARADO do Apps Script público. v0.2.4
+// Projeto administrativo SEPARADO do Apps Script público. v0.3.0
 const TZ = 'America/Campo_Grande';
 const BOOK = 'AGENDAMENTOS', AUDIT = 'HISTORICO';
 const BOOK_HEADERS = ['id','solicitacao_id','tema','tipo_id','inicio_iso','fim_iso','publico_alvo','responsavel','setor','email','contato','observacoes','privado','status','criado_por','criado_em','atualizado_em','versao'];
 const AUDIT_HEADERS = ['id','entidade','entidade_id','acao','autor','data_iso','antes_json','depois_json'];
-// v0.2.4: diagnóstico por etapa, sem revelar endereços ou dados privados.
+// v0.3.0: diagnóstico por etapa, sem revelar endereços ou dados privados.
 function accessError_(code,message) {
   const err=new Error(code+' — '+message);err.accessCode=code;return err;
 }
@@ -32,8 +32,8 @@ function verificarConfiguracao() {
   if(typeof Sheets==='undefined')throw accessError_('R07','Serviço Google Sheets API ausente.');
   const rendered=renderAdmin_().getContent();
   if(!rendered.includes('Gestão de agendamentos'))throw accessError_('R06','Interface incompleta.');
-  console.log('R00 — Identidade, acesso à base e interface confirmados (v0.2.4).');
-  return {ok:true,version:'0.2.4'};
+  console.log('R00 — Identidade, acesso à base e interface confirmados (v0.3.0).');
+  return {ok:true,version:'0.3.0'};
 }
 function doGet() {
   try {
@@ -45,7 +45,7 @@ function doGet() {
     const messages={R01:'Configuração administrativa incompleta.',R02:'Não foi possível identificar sua conta Google. Entre com a conta autorizada e conceda as permissões solicitadas.',R03:'A configuração de execução não corresponde à conta que está acessando.',R04:'A conta Google utilizada não está autorizada.',R05:'A conta autorizada não conseguiu abrir a base de dados.',R06:'O serviço HTML não conseguiu renderizar a interface integrada.'};
     const code=Object.prototype.hasOwnProperty.call(messages,e.accessCode)?e.accessCode:'R99';
     const msg=messages[code]||'Falha inesperada ao carregar o aplicativo.';
-    return HtmlService.createHtmlOutput('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>body{font:16px system-ui;background:#f3f6f8;color:#193449;margin:0}main{max-width:520px;margin:8vh auto;padding:28px;background:white;border:1px solid #dce5ea;border-radius:16px}small{color:#647686}h1{font-size:22px}a{color:#176b8b}</style></head><body><main><small>AGENDA DO AUDITÓRIO · RECEPÇÃO</small><h1>Não foi possível abrir a administração</h1><p>'+msg+'</p><p><strong>Código de diagnóstico: '+code+'</strong></p><p>Informe esse código ao responsável pelo sistema. Não compartilhe senhas ou tokens.</p><p><small>Versão 0.2.4</small></p></main></body></html>').setTitle('Recepção | Agenda do Auditório').addMetaTag('viewport','width=device-width, initial-scale=1');
+    return HtmlService.createHtmlOutput('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>body{font:16px system-ui;background:#f3f6f8;color:#193449;margin:0}main{max-width:520px;margin:8vh auto;padding:28px;background:white;border:1px solid #dce5ea;border-radius:16px}small{color:#647686}h1{font-size:22px}a{color:#176b8b}</style></head><body><main><small>AGENDA DO AUDITÓRIO · RECEPÇÃO</small><h1>Não foi possível abrir a administração</h1><p>'+msg+'</p><p><strong>Código de diagnóstico: '+code+'</strong></p><p>Informe esse código ao responsável pelo sistema. Não compartilhe senhas ou tokens.</p><p><small>Versão 0.3.0</small></p></main></body></html>').setTitle('Recepção | Agenda do Auditório').addMetaTag('viewport','width=device-width, initial-scale=1');
   }
 }
 function table_(ss,name,expected) {
@@ -88,7 +88,7 @@ function snapshot_(ctx,month) {
   const [y,m]=month.split('-').map(Number);
   const from=+Utilities.parseDate(month+'-01',TZ,'yyyy-MM-dd'),to=+Utilities.parseDate(new Date(Date.UTC(y,m,1)).toISOString().slice(0,10),TZ,'yyyy-MM-dd');
   const events=table_(ctx.ss,BOOK,BOOK_HEADERS).rows.map(r=>clean_(r.data)).filter(r=>r.status!=='CANCELADO'&&Date.parse(r.inicio_iso)<to&&Date.parse(r.fim_iso)>from);
-  return {email:ctx.email,month,types:types_(ctx.ss),events,updatedAt:new Date().toISOString()};
+  return {email:ctx.email,canManage:isManager_(ctx),grade:Number(config_(ctx.ss).grade_min||30),month,types:types_(ctx.ss),events,updatedAt:new Date().toISOString()};
 }
 function listAgenda(month){return snapshot_(auth_(),month);}
 function bookingInterval_(input) {
@@ -151,6 +151,78 @@ function saveBooking(input){return mutate_(input,false);}
 function cancelBooking(input){return mutate_(input,true);}
 
 
+
+
+const CONFIG_HEADERS=['chave','valor','descricao'], TYPE_HEADERS=['id','nome','cor','ativo'];
+const TEMPLATE_VARS=['nome','tema','tipo','inicio','fim','protocolo','motivo','alternativas','link'];
+const DEFAULT_TEMPLATES={
+  recebimento:{nome:'Recebimento da solicitação',assunto:'Solicitação recebida — {{protocolo}}',corpo:'Olá, {{nome}}!\n\nRecebemos sua solicitação para {{tema}}, de {{inicio}} até {{fim}}. A Recepção analisará o pedido.\nProtocolo: {{protocolo}}.\n\nAgenda do Auditório'},
+  aprovacao:{nome:'Aprovação / confirmação',assunto:'Agendamento confirmado — {{tema}}',corpo:'Olá, {{nome}}!\n\nSeu agendamento foi confirmado.\nEvento: {{tema}}\nTipo: {{tipo}}\nInício: {{inicio}}\nTérmino: {{fim}}\nProtocolo: {{protocolo}}.\n\nAgenda do Auditório'},
+  alternativas:{nome:'Proposta de outros horários',assunto:'Alternativas de horário — {{tema}}',corpo:'Olá, {{nome}}!\n\nNão foi possível atender ao horário solicitado. Confira as alternativas:\n{{alternativas}}\n\nAcompanhe: {{link}}\nProtocolo: {{protocolo}}.\n\nAgenda do Auditório'},
+  recusa:{nome:'Recusa',assunto:'Devolutiva — {{protocolo}}',corpo:'Olá, {{nome}}!\n\nSua solicitação para {{tema}} não pôde ser atendida.\nMotivo: {{motivo}}\n\nAgenda do Auditório'},
+  informacoes:{nome:'Informações adicionais',assunto:'Precisamos de informações — {{protocolo}}',corpo:'Olá, {{nome}}!\n\nPara analisar {{tema}}, precisamos das seguintes informações:\n{{motivo}}\n\nAcompanhe: {{link}}\n\nAgenda do Auditório'},
+  alteracao:{nome:'Alteração de reserva',assunto:'Agendamento alterado — {{tema}}',corpo:'Olá, {{nome}}!\n\nSeu agendamento foi atualizado.\nEvento: {{tema}}\nNovo início: {{inicio}}\nNovo término: {{fim}}\nProtocolo: {{protocolo}}.\n\nAgenda do Auditório'},
+  cancelamento:{nome:'Cancelamento',assunto:'Agendamento cancelado — {{tema}}',corpo:'Olá, {{nome}}!\n\nO agendamento de {{tema}}, de {{inicio}} até {{fim}}, foi cancelado.\nMotivo: {{motivo}}\nProtocolo: {{protocolo}}.\n\nAgenda do Auditório'}
+};
+function allowedEmails_(){return String(PropertiesService.getScriptProperties().getProperty('ADMIN_EMAILS')||'').split(/[,;\n]/).map(s=>s.trim().toLowerCase()).filter(Boolean);}
+function managerEmails_(){const p=PropertiesService.getScriptProperties(),explicit=String(p.getProperty('MANAGER_EMAILS')||'').split(/[,;\n]/).map(s=>s.trim().toLowerCase()).filter(Boolean);return explicit.length?explicit:allowedEmails_().slice(0,1);}
+function isManager_(ctx){return managerEmails_().includes(ctx.email);}
+function requireManager_(){const ctx=auth_();if(!isManager_(ctx))throw Error('Somente administradores podem alterar configurações.');return ctx;}
+function settingsData_(ss){const c=config_(ss),templates={};Object.keys(DEFAULT_TEMPLATES).forEach(k=>{const d=DEFAULT_TEMPLATES[k];let value=d;if(c['email_template_'+k]){try{const parsed=JSON.parse(String(c['email_template_'+k]));if(typeof parsed.assunto==='string'&&typeof parsed.corpo==='string')value=parsed;}catch(e){throw Error('Modelo de e-mail inválido na base: '+k);}}templates[k]={nome:d.nome,assunto:value.assunto,corpo:value.corpo};});
+return {general:{intervalo_min:Number(c.intervalo_min||0),grade_min:Number(c.grade_min||30),tema_publico:String(c.tema_publico||'NAO')==='SIM',dominio_institucional:String(c.dominio_institucional||'')},templates,types:types_(ss)};}
+function getManagement(){const ctx=requireManager_(),data=settingsData_(ctx.ss);return {...data,variables:TEMPLATE_VARS,users:allowedEmails_().map(email=>({email,perfil:managerEmails_().includes(email)?'Administrador':'Recepção'}))};}
+function auditRequest_(ctx,audit,entity,id,action,before,after){return append_(audit,{id:Utilities.getUuid(),entidade:entity,entidade_id:id,acao:action,autor:ctx.email,data_iso:new Date().toISOString(),antes_json:before==null?'':JSON.stringify(before),depois_json:JSON.stringify(after)});}
+function upsert_(table,old,record){return old?{updateCells:{start:{sheetId:table.sh.getSheetId(),rowIndex:old.index,columnIndex:0},rows:[row_(table.headers,record)],fields:'userEnteredValue'}}:append_(table,record);}
+function configChange_(table,key,value,desc){const old=table.rows.find(r=>r.data.chave===key);return upsert_(table,old,{chave:key,valor:String(value),descricao:old?String(old.data.descricao||desc):desc});}
+function managementWrite_(fn){const ctx=requireManager_(),lock=LockService.getScriptLock();lock.waitLock(20000);try{const audit=table_(ctx.ss,AUDIT,AUDIT_HEADERS);return fn(ctx,audit);}finally{lock.releaseLock();}}
+function saveGeneralSettings(input){return managementWrite_((ctx,audit)=>{
+  if(!input||typeof input!=='object')throw Error('Dados inválidos.');
+  const before=settingsData_(ctx.ss).general;
+  if(JSON.stringify(input.expected)!==JSON.stringify(before))throw Error('Configurações alteradas. Atualize a tela.');
+  const interval=Number(input.intervalo_min),grade=Number(input.grade_min),domain=txt_(input.dominio_institucional,253).toLowerCase();
+  if(!Number.isInteger(interval)||interval<0||interval>1440||![15,30,60].includes(grade)||typeof input.tema_publico!=='boolean')throw Error('Parâmetros inválidos.');
+  if(domain&&!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain))throw Error('Informe apenas o domínio, sem @ ou https.');
+  const after={intervalo_min:interval,grade_min:grade,tema_publico:input.tema_publico,dominio_institucional:domain};
+  const table=table_(ctx.ss,'CONFIGURACOES',CONFIG_HEADERS);
+  const desc={intervalo_min:'Intervalo entre reservas em minutos',grade_min:'Escala inicial da agenda',tema_publico:'Exibir tema dos eventos não reservados',dominio_institucional:'Domínio institucional para futuras solicitações'};
+  const req=Object.keys(after).filter(k=>before[k]!==after[k]).map(k=>configChange_(table,k,typeof after[k]==='boolean'?(after[k]?'SIM':'NAO'):after[k],desc[k]));
+  if(req.length){req.push(auditRequest_(ctx,audit,'CONFIGURACAO','geral','EDITAR',before,after));Sheets.Spreadsheets.batchUpdate({requests:req},ctx.ss.getId());}
+  return {ok:true};
+});}
+function saveEventType(input){return managementWrite_((ctx,audit)=>{
+  const t=table_(ctx.ss,'TIPOS_EVENTOS',TYPE_HEADERS),id=txt_(input.id,100),old=id?t.rows.find(r=>String(r.data.id)===id):null;
+  if(id&&!old)throw Error('Categoria não encontrada.');
+  const before=old?types_(ctx.ss).find(x=>x.id===id):null;
+  if(before&&JSON.stringify(input.expected)!==JSON.stringify(before))throw Error('Categoria alterada. Atualize a tela.');
+  const nome=txt_(input.nome,80,true),cor=txt_(input.cor,7,true);
+  if(!/^#[0-9a-f]{6}$/i.test(cor)||typeof input.ativo!=='boolean')throw Error('Categoria inválida.');
+  if(id==='bloqueio'&&!input.ativo)throw Error('A categoria de bloqueio deve permanecer ativa.');
+  if(t.rows.some(r=>String(r.data.id)!==id&&String(r.data.nome).trim().toLowerCase()===nome.toLowerCase()))throw Error('Já existe uma categoria com esse nome.');
+  const record={id:id||'tipo-'+Utilities.getUuid(),nome,cor,ativo:input.ativo?'SIM':'NAO'};
+  Sheets.Spreadsheets.batchUpdate({requests:[upsert_(t,old,record),auditRequest_(ctx,audit,'TIPO_EVENTO',record.id,old?'EDITAR':'CRIAR',before,record)]},ctx.ss.getId());return {ok:true};
+});}
+function validateTemplate_(assunto,corpo){
+  if(/[\r\n]/.test(assunto))throw Error('O assunto deve ter apenas uma linha.');
+  for(const value of [assunto,corpo]){const stripped=value.replace(/\{\{([a-z_]+)\}\}/g,(full,k)=>{if(!TEMPLATE_VARS.includes(k))throw Error('Variável desconhecida: '+k);return '';});if(/\{\{|\}\}/.test(stripped))throw Error('Confira a sintaxe das variáveis.');}
+}
+function saveEmailTemplate(input){return managementWrite_((ctx,audit)=>{
+  const key=txt_(input.key,40,true);if(!Object.prototype.hasOwnProperty.call(DEFAULT_TEMPLATES,key))throw Error('Modelo inválido.');
+  const before=settingsData_(ctx.ss).templates[key];if(JSON.stringify(input.expected)!==JSON.stringify(before))throw Error('Modelo alterado. Atualize a tela.');
+  const def=DEFAULT_TEMPLATES[key],assunto=input.reset===true?def.assunto:txt_(input.assunto,180,true),corpo=input.reset===true?def.corpo:txt_(input.corpo,6000,true);validateTemplate_(assunto,corpo);
+  const after={nome:def.nome,assunto,corpo},table=table_(ctx.ss,'CONFIGURACOES',CONFIG_HEADERS);
+  Sheets.Spreadsheets.batchUpdate({requests:[configChange_(table,'email_template_'+key,JSON.stringify(after),'Modelo de e-mail: '+def.nome),auditRequest_(ctx,audit,'MODELO_EMAIL',key,input.reset?'RESTAURAR':'EDITAR',before,after)]},ctx.ss.getId());return {ok:true};
+});}
+function auditValue_(r){return Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v instanceof Date?v.toISOString():v]));}
+function historyPage(input){
+  const ctx=auth_();input=input||{};
+  const mode=input.mode==='audit'?'audit':'bookings',q=txt_(input.q,150).toLowerCase(),month=txt_(input.month,7),status=txt_(input.status,30);
+  if(month&&!/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/.test(month))throw Error('Mês inválido.');
+  const offset=Math.max(0,Math.floor(Number(input.offset)||0)),size=40;
+  let rows;
+  if(mode==='bookings'){rows=table_(ctx.ss,BOOK,BOOK_HEADERS).rows.map(r=>clean_(r.data)).filter(r=>(!month||Utilities.formatDate(new Date(r.inicio_iso),TZ,'yyyy-MM')===month)&&(!status||r.status===status)&&(!q||[r.tema,r.responsavel,r.id,r.tipo_id].some(v=>String(v).toLowerCase().includes(q)))).sort((a,b)=>b.inicio_iso.localeCompare(a.inicio_iso));}
+  else{rows=table_(ctx.ss,AUDIT,AUDIT_HEADERS).rows.map(r=>auditValue_(r.data)).filter(r=>(isManager_(ctx)||r.entidade==='AGENDAMENTO')&&(!month||Utilities.formatDate(new Date(r.data_iso),TZ,'yyyy-MM')===month)&&(!status||r.acao===status)&&(!q||[r.entidade,r.entidade_id,r.acao,r.autor,r.antes_json,r.depois_json].some(v=>String(v).toLowerCase().includes(q)))).sort((a,b)=>String(b.data_iso).localeCompare(String(a.data_iso)));}
+  return {mode,total:rows.length,offset,items:rows.slice(offset,offset+size),types:types_(ctx.ss)};
+}
 
 // Interface estática incorporada: não depende de um arquivo Index no editor.
 // Fonte de manutenção: backend/admin/Index.html. Regenerar após mudanças.
