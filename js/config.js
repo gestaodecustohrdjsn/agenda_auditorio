@@ -1,2 +1,2 @@
 // Preencher somente com a URL pública /exec após implantação. Nunca inserir segredos aqui.
-window.AUDITORIO_CONFIG = Object.freeze({apiUrl:"",timezone:"America/Campo_Grande"});
+window.AUDITORIO_CONFIG = Object.freeze({apiUrl:"https://script.google.com/macros/s/AKfycbxIaeOalz3iFeQXxk8efm9CJdMZ90eqN-ycH_2O3pgN47ItHVEH8sZyd6lHenXMTvYm5A/exec",timezone:"America/Campo_Grande"});
