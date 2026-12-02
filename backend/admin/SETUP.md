@@ -40,3 +40,7 @@ A interface passou a ser incorporada ao Code.gs. Em instalações que já estão
 ## Atualização v0.2.3
 
 Substitua somente Code.gs pela versão atual e execute verificarConfiguracao antes de publicar nova versão na implantação existente. O HTML integrado acompanha as mudanças de interface; não altere o manifesto, propriedades ou projeto público. A privacidade global tema_publico permanece como configurada. Os portais são independentes: acesso administrativo pela rota /admin/ ou URL /exec, sem links na consulta pública.
+
+## Atualização v0.2.4
+
+Substitua somente o Code.gs administrativo, execute verificarConfiguracao e publique uma nova versão da implantação existente. A verificação de conflitos agora é exibida no formulário e repetida sob lock ao salvar. Somente usuários administrativos autenticados podem consultar nomes e horários dos conflitos. O portal público consulta a API GET já configurada; não é necessário reimplantar o backend público para esta atualização.
