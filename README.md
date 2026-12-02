@@ -26,3 +26,7 @@ Siga [backend/SETUP.md](backend/SETUP.md). Configure o GitHub Pages a partir da 
 Sintaxe dos arquivos JavaScript e manifesto verificada. API exercitada com planilha simulada: eventos privados, cancelados, bloqueios e passagem entre meses. Não há teste de ponta a ponta em ambiente implantado até o momento.
 
 Não utilizar o modo demonstração para reservas reais.
+
+## Versão 0.2 — Administração real
+
+Código em [backend/admin](backend/admin/). Siga [a implantação administrativa](backend/admin/SETUP.md), em projeto Apps Script separado. A consulta pública existente continua somente leitura. O portal administrativo GitHub ainda é demonstração até configurar a URL da nova implantação. Testes simulados: autorização, criação, sobreposição, adjacência, alteração de versão, cancelamento, auditoria, texto literal e datas. Nenhum dado real foi criado nesta etapa.
