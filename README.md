@@ -29,4 +29,4 @@ Não utilizar o modo demonstração para reservas reais.
 
 ## Versão 0.2 — Administração real
 
-Código em [backend/admin](backend/admin/). Siga [a implantação administrativa](backend/admin/SETUP.md), em projeto Apps Script separado. A consulta pública existente continua somente leitura. O portal administrativo GitHub ainda é demonstração até configurar a URL da nova implantação. Testes simulados: autorização, criação, sobreposição, adjacência, alteração de versão, cancelamento, auditoria, texto literal e datas. Nenhum dado real foi criado nesta etapa.
+Código em [backend/admin](backend/admin/). Siga [a implantação administrativa](backend/admin/SETUP.md), em projeto Apps Script separado. A consulta pública existente continua somente leitura. O botão Secretaria e a rota /admin/ do GitHub Pages apontam para a implantação administrativa autenticada. A implantação foi informada pelo responsável; a autenticação e a gravação real ainda precisam de teste de aceite em conta autorizada. Testes simulados: autorização, criação, sobreposição, adjacência, alteração de versão, cancelamento, auditoria, texto literal e datas. Nenhum dado real foi criado nesta etapa.
