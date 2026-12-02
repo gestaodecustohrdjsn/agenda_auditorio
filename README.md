@@ -34,3 +34,7 @@ Código em [backend/admin](backend/admin/). Siga [a implantação administrativa
 ## Versão 0.2.3 — Refinamentos visuais
 
 Calendários com pontos coloridos de ocupação (verde abaixo de 1/3, amarelo de 1/3 a menos de 2/3, vermelho a partir de 2/3 do dia), grade administrativa com intervalos de 15, 30 e 60 minutos, cards compactos para eventos curtos, perfil no cabeçalho e sem links entre portais. Novas reservas não pedem setor e têm privacidade desmarcada por padrão. Setores antigos e privacidade das reservas existentes são preservados. Avisos de erro continuam visíveis, sem mensagem de sincronização bem-sucedida. A configuração global tema_publico permanece inalterada. Para atualizar a administração v0.2.2, substituir apenas backend/admin/Code.gs no editor e publicar uma nova versão na implantação existente.
+
+## Versão 0.2.4 — Conflitos e consulta real
+
+A Recepção lista todas as reservas conflitantes com o intervalo escolhido, inclusive em outros dias, e verifica novamente sob lock na gravação. Consulta pública sem demonstração, com atualização automática, calendário e status atual independente da data navegada; sem gravações ou dados pessoais. O backend público existente continua somente leitura e respeita a configuração tema_publico e a privacidade dos eventos. A solicitação on-line e os e-mails ainda não estão habilitados. Testes simulados não confirmam a disponibilidade da implantação externa.
