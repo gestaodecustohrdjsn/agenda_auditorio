@@ -10,7 +10,7 @@ Este é um **segundo projeto Apps Script**, separado da consulta pública já im
 5. Em Configurações do projeto > Propriedades do script, adicione SPREADSHEET_ID (ID da planilha privada) e ADMIN_EMAILS (lista de endereços Google autorizados, separados por vírgula). Comece só com a conta proprietária. Não exponha propriedades em GitHub.
 6. Ajuste o fuso para America/Campo_Grande, se disponível nas configurações. O código usa explicitamente esse fuso.
 7. Implantar > Nova implantação > Aplicativo da Web. Executar como: **Usuário que está acessando o aplicativo da Web**. Quem pode acessar: usuários com conta Google (ou apenas o domínio da organização, se disponível e compatível). Não selecionar acesso anônimo. Autorize os escopos necessários.
-8. Envie o endereço /exec administrativo ao desenvolvedor para ligar o botão Secretaria do GitHub Pages. Não compartilhe tokens ou senhas.
+8. Envie o endereço /exec administrativo ao desenvolvedor para ligar o botão Recepção do GitHub Pages. Não compartilhe tokens ou senhas.
 
 ## Testes de aceite
 - A conta proprietária autorizada abre a agenda; outra conta não listada recebe acesso negado. Teste em janela anônima/conta separada.
@@ -19,7 +19,7 @@ Este é um **segundo projeto Apps Script**, separado da consulta pública já im
 - Teste duas sessões concorrentes, agendamento atravessando meia-noite e impressão de comprovante.
 - Cancele a reserva de teste no final.
 
-## Acesso da secretaria
+## Acesso da recepção
 A conta Google deve constar em ADMIN_EMAILS e possuir acesso de edição à planilha. O sistema valida a identidade ativa e efetiva no servidor em todas as operações. Não compartilhe a planilha publicamente. Se o e-mail institucional não tiver conta Google, é necessário providenciar uma identidade Google autorizada ou definir outro mecanismo de autenticação.
 
 Como o app executa com os direitos do usuário, editores da planilha conseguem acessá-la diretamente. Restrinja editores a pessoas de confiança, oriente o uso exclusivo do aplicativo e proteja a base conforme política institucional. O histórico não é inviolável contra um editor da planilha. O lock só coordena gravações deste projeto: **todas as futuras aprovações e alterações de AGENDAMENTOS devem passar pelo mesmo projeto administrativo**. Não criar outro escritor independente.
