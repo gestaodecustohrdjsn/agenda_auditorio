@@ -14,7 +14,7 @@ function auth_() {
   return {email,ss:SpreadsheetApp.openById(id)};
 }
 function doGet() {
-  try {auth_();return HtmlService.createHtmlOutputFromFile('Index').setTitle('Secretaria | Agenda do Auditório').addMetaTag('viewport','width=device-width, initial-scale=1');}
+  try {auth_();return HtmlService.createHtmlOutputFromFile('Index').setTitle('Recepção | Agenda do Auditório').addMetaTag('viewport','width=device-width, initial-scale=1');}
   catch(e){return HtmlService.createHtmlOutput('<h2>Acesso não autorizado ou sistema não configurado.</h2><p>Entre com a conta Google autorizada e contate o administrador.</p>').setTitle('Agenda do Auditório');}
 }
 function table_(ss,name,expected) {
