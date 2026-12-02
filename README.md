@@ -38,3 +38,7 @@ Calendários com pontos coloridos de ocupação (verde abaixo de 1/3, amarelo de
 ## Versão 0.2.4 — Conflitos e consulta real
 
 A Recepção lista todas as reservas conflitantes com o intervalo escolhido, inclusive em outros dias, e verifica novamente sob lock na gravação. Consulta pública sem demonstração, com atualização automática, calendário e status atual independente da data navegada; sem gravações ou dados pessoais. O backend público existente continua somente leitura e respeita a configuração tema_publico e a privacidade dos eventos. A solicitação on-line e os e-mails ainda não estão habilitados. Testes simulados não confirmam a disponibilidade da implantação externa.
+
+## Versão 0.3.0 — Histórico e configurações
+
+Agenda, histórico de reservas (incluindo canceladas), movimentações com comparação antes/depois, filtros e paginação; parâmetros gerais, categorias com cores e ativação, sete modelos de e-mail com variáveis e prévia, consulta de acessos autorizados. Configurações restritas a administradores (MANAGER_EMAILS opcional, padrão: primeiro ADMIN_EMAILS). Gravações com lock, detecção de alterações concorrentes e auditoria. Mantida a arquitetura de planilha privada e API pública somente leitura. Fim do dia exibido como 23:59 nos dois portais sem alterar os cálculos. Envio de mensagens e solicitações ainda não habilitados. Testes simulados das operações de gerenciamento passaram; implantação administrativa e testes em navegador ainda necessários.
